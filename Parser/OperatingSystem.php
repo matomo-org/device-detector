@@ -783,7 +783,7 @@ class OperatingSystem extends AbstractParser
             return 'LoongArch64';
         }
 
-        if ($this->matchUserAgent('mips')) {
+        if ($this->matchUserAgent('.+mips')) {
             return 'MIPS';
         }
 
