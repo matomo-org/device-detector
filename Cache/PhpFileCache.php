@@ -129,9 +129,14 @@ class PhpFileCache implements CacheInterface
                 return null;
             }
 
-            $entry = (static function (string $file) {
-                return include $file;
-            })($file);
+            try {
+                $entry = (static function (string $file) {
+                    return include $file;
+                })($file);
+            } catch (\Throwable $exception) {
+                // a corrupted cache file is treated as a cache miss
+                return null;
+            }
 
             if (!\is_array($entry) || !\array_key_exists(1, $entry)) {
                 return null;

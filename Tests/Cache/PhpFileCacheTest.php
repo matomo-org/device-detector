@@ -122,6 +122,20 @@ final class PhpFileCacheTest extends TestCase
         $this->assertFalse($cache->contains('key'));
     }
 
+    public function testCorruptedEntryIsNotReturned(): void
+    {
+        $cache = new PhpFileCache($this->directory);
+        $cache->save('key', 'value');
+
+        // recreate the file of the entry as written by another process, but corrupted
+        $files = \glob($this->directory . DIRECTORY_SEPARATOR . '*.php') ?: [];
+        $cache->flushAll();
+        \file_put_contents($files[0], '<?php return [0 3, "value"];');
+
+        $this->assertFalse($cache->fetch('key'));
+        $this->assertFalse($cache->contains('key'));
+    }
+
     public function testDeviceDetectorUsesCache(): void
     {
         $userAgent = 'Mozilla/5.0 (Linux; Android 13; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) '
