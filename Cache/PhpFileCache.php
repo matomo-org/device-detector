@@ -19,6 +19,7 @@ namespace DeviceDetector\Cache;
  * With opcache enabled the compiled files are kept in shared memory, so loading the parsed regexes
  * in a new process (e.g. every PHP-FPM request) does not require parsing the YAML files again.
  * Loaded entries are additionally kept in memory for the lifetime of the process.
+ * Entries never expire, the given lifetime is ignored.
  */
 class PhpFileCache implements CacheInterface
 {
@@ -29,8 +30,7 @@ class PhpFileCache implements CacheInterface
 
     /**
      * Entries loaded in this process, indexed by file name
-     * Each entry consists of the expiration timestamp (0 = never) and the cached data
-     * @var array<string, array>
+     * @var array<string, mixed>
      */
     private static $loaded = [];
 
@@ -54,9 +54,9 @@ class PhpFileCache implements CacheInterface
      */
     public function fetch(string $id)
     {
-        $entry = $this->load($this->getFileName($id));
+        $file = $this->getFileName($id);
 
-        return null !== $entry ? $entry[1] : false;
+        return $this->load($file) ? self::$loaded[$file] : false;
     }
 
     /**
@@ -64,7 +64,7 @@ class PhpFileCache implements CacheInterface
      */
     public function contains(string $id): bool
     {
-        return null !== $this->load($this->getFileName($id));
+        return $this->load($this->getFileName($id));
     }
 
     /**
@@ -72,18 +72,17 @@ class PhpFileCache implements CacheInterface
      */
     public function save(string $id, $data, int $lifeTime = 0): bool
     {
-        $file    = $this->getFileName($id);
-        $expires = $lifeTime > 0 ? \time() + $lifeTime : 0;
+        $file = $this->getFileName($id);
 
         // var_export can only restore arrays and scalars, everything else is stored serialized
         $export = $this->isExportable($data)
             ? \var_export($data, true)
             : 'unserialize(' . \var_export(\serialize($data), true) . ')';
 
-        $content = \sprintf("<?php\n\nreturn [%d, %s];\n", $expires, $export);
+        $content = \sprintf("<?php\n\nreturn %s;\n", $export);
 
         // kept in memory even if the file can't be written, so the data doesn't need to be built again in this process
-        self::$loaded[$file] = [$expires, $data];
+        self::$loaded[$file] = $data;
 
         return $this->write($file, $content);
     }
@@ -116,44 +115,32 @@ class PhpFileCache implements CacheInterface
     }
 
     /**
-     * Returns the entry stored in the given file, or null if it does not exist or is expired
+     * Loads the entry stored in the given file into memory, returns false if it does not exist
      *
      * @param string $file
      *
-     * @return array|null
+     * @return bool
      */
-    private function load(string $file): ?array
+    private function load(string $file): bool
     {
-        if (!isset(self::$loaded[$file])) {
-            if (!\is_file($file)) {
-                return null;
-            }
-
-            try {
-                $entry = (static function (string $file) {
-                    return include $file;
-                })($file);
-            } catch (\Throwable $exception) {
-                // a corrupted cache file is treated as a cache miss
-                return null;
-            }
-
-            if (!\is_array($entry) || !\array_key_exists(1, $entry)) {
-                return null;
-            }
-
-            self::$loaded[$file] = $entry;
+        if (\array_key_exists($file, self::$loaded)) {
+            return true;
         }
 
-        $entry = self::$loaded[$file];
-
-        if (0 !== $entry[0] && $entry[0] < \time()) {
-            unset(self::$loaded[$file]);
-
-            return null;
+        if (!\is_file($file)) {
+            return false;
         }
 
-        return $entry;
+        try {
+            self::$loaded[$file] = (static function (string $file) {
+                return include $file;
+            })($file);
+        } catch (\Throwable $exception) {
+            // a corrupted cache file is treated as a cache miss
+            return false;
+        }
+
+        return true;
     }
 
     /**

@@ -81,7 +81,7 @@ final class PhpFileCacheTest extends TestCase
 
         $files = \glob($this->directory . DIRECTORY_SEPARATOR . '*.php') ?: [];
         $this->assertCount(1, $files);
-        $this->assertSame([0, $data], include $files[0]);
+        $this->assertSame($data, include $files[0]);
     }
 
     public function testFlushAllKeepsForeignFiles(): void
@@ -104,22 +104,7 @@ final class PhpFileCacheTest extends TestCase
         (new PhpFileCache($this->directory))->save('key', $data);
 
         $files = \glob($this->directory . DIRECTORY_SEPARATOR . '*.php') ?: [];
-        $this->assertEquals([0, $data], include $files[0]);
-    }
-
-    public function testExpiredEntryIsNotReturned(): void
-    {
-        $cache = new PhpFileCache($this->directory);
-        $cache->save('key', 'value', 60);
-        $this->assertEquals('value', $cache->fetch('key'));
-
-        // recreate the file of the entry as written by another process, but already expired
-        $files = \glob($this->directory . DIRECTORY_SEPARATOR . '*.php') ?: [];
-        $cache->flushAll();
-        \file_put_contents($files[0], \sprintf('<?php return [%d, "value"];', \time() - 1));
-
-        $this->assertFalse($cache->fetch('key'));
-        $this->assertFalse($cache->contains('key'));
+        $this->assertEquals($data, include $files[0]);
     }
 
     public function testCorruptedEntryIsNotReturned(): void
