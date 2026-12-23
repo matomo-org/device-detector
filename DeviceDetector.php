@@ -16,10 +16,14 @@ use DeviceDetector\Cache\CacheInterface;
 use DeviceDetector\Cache\StaticCache;
 use DeviceDetector\ClientHints;
 use DeviceDetector\Parser\AbstractBotParser;
+use DeviceDetector\Parser\AbstractParser;
 use DeviceDetector\Parser\Bot;
 use DeviceDetector\Parser\Client\AbstractClientParser;
 use DeviceDetector\Parser\Client\Browser;
+use DeviceDetector\Parser\Client\Browser\Engine;
 use DeviceDetector\Parser\Client\FeedReader;
+use DeviceDetector\Parser\Client\Hints\AppHints;
+use DeviceDetector\Parser\Client\Hints\BrowserHints;
 use DeviceDetector\Parser\Client\Library;
 use DeviceDetector\Parser\Client\MediaPlayer;
 use DeviceDetector\Parser\Client\MobileApp;
@@ -69,7 +73,7 @@ class DeviceDetector
     /**
      * Current version number of DeviceDetector
      */
-    public const VERSION = '6.5.2';
+    public const VERSION = '6.6.0';
 
     /**
      * Constant used as value for unknown browser / os
@@ -736,6 +740,21 @@ class DeviceDetector
     }
 
     /**
+     * Stores the data of all parsers in the cache, so that following detections don't need to parse the regex files
+     *
+     * Intended to be called on deployment, after setting a persistent cache, e.g.:
+     * $dd = new DeviceDetector();
+     * $dd->setCache(new PhpFileCache('/path/to/cache'));
+     * $dd->warmUpCache();
+     */
+    public function warmUpCache(): void
+    {
+        foreach ($this->getAllParsers() as $parser) {
+            $parser->warmUpCache();
+        }
+    }
+
+    /**
      * Sets the Yaml Parser class
      *
      * @param YamlParser $yamlParser
@@ -936,7 +955,7 @@ class DeviceDetector
         /**
          * if it's fake UA then it's best not to identify it as Apple running Android OS or GNU/Linux
          */
-        if ('Apple' === $this->brand && !\in_array($osName, $appleOsNames)) {
+        if ('Apple' === $this->brand && !\in_array($osName, $appleOsNames, true)) {
             $this->device = null;
             $this->brand  = '';
             $this->model  = '';
@@ -945,7 +964,7 @@ class DeviceDetector
         /**
          * Assume all devices running iOS / Mac OS are from Apple
          */
-        if ('' === $this->brand && \in_array($osName, $appleOsNames)) {
+        if ('' === $this->brand && \in_array($osName, $appleOsNames, true)) {
             $this->brand = 'Apple';
         }
 
@@ -1137,7 +1156,7 @@ class DeviceDetector
             'Kylo', 'Espial TV Browser', 'LUJO TV Browser', 'LogicUI TV Browser', 'Open TV Browser', 'Seraphic Sraf',
             'Opera Devices', 'Crow Browser', 'Vewd Browser', 'TiviMate', 'Quick Search TV', 'QJY TV Browser', 'TV Bro',
             'Redline', 'Odin',
-        ])
+        ], true)
         ) {
             $this->device = AbstractDeviceParser::DEVICE_TYPE_TV;
         }
@@ -1177,6 +1196,7 @@ class DeviceDetector
         $osParser->setClientHints($this->getClientHints());
         $osParser->setYamlParser($this->getYamlParser());
         $osParser->setCache($this->getCache());
+
         $this->os = $osParser->parse();
     }
 
@@ -1208,5 +1228,28 @@ class DeviceDetector
         $this->brand  = '';
         $this->model  = '';
         $this->parsed = false;
+    }
+
+    /**
+     * Returns all parsers used for detection, including the ones created for each detection,
+     * configured with the current cache and yaml parser
+     *
+     * @return array<AbstractParser>
+     */
+    private function getAllParsers(): array
+    {
+        $parsers = \array_merge(
+            $this->getBotParsers(),
+            $this->getClientParsers(),
+            $this->getDeviceParsers(),
+            [new OperatingSystem(), new VendorFragment(), new Engine(), new BrowserHints(), new AppHints()]
+        );
+
+        foreach ($parsers as $parser) {
+            $parser->setYamlParser($this->getYamlParser());
+            $parser->setCache($this->getCache());
+        }
+
+        return $parsers;
     }
 }

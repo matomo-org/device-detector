@@ -429,7 +429,7 @@ class OperatingSystem extends AbstractParser
             break;
         }
 
-        return \compact('short', 'name');
+        return ['short' => $short, 'name' => $name];
     }
 
     /**
@@ -688,7 +688,7 @@ class OperatingSystem extends AbstractParser
         $osRegex = $matches = [];
         $name    = $version = $short = '';
 
-        foreach ($this->getRegexes() as $osRegex) {
+        foreach ($this->getRegexesForUserAgent() as $osRegex) {
             $matches = $this->matchUserAgent($osRegex['regex']);
 
             if ($matches) {
@@ -783,7 +783,7 @@ class OperatingSystem extends AbstractParser
             return 'LoongArch64';
         }
 
-        if ($this->matchUserAgent('mips')) {
+        if ($this->matchUserAgent('(?:Linux ?)?mips')) {
             return 'MIPS';
         }
 

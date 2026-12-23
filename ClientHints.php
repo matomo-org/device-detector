@@ -325,7 +325,7 @@ class ClientHints
 
                     break;
                 case 'brands':
-                    if (!empty($fullVersionList)) {
+                    if ([] !== $fullVersionList) {
                         break;
                     }
 
@@ -336,7 +336,7 @@ class ClientHints
                     break;
                 case 'http-sec-ch-ua':
                 case 'sec-ch-ua':
-                    if (!empty($fullVersionList)) {
+                    if ([] !== $fullVersionList) {
                         break;
                     }
 
@@ -374,7 +374,7 @@ class ClientHints
                         $stringValues = \array_filter($value, '\is_string');
 
                         if (\count($stringValues) === \count($value)) {
-                            $formFactors = \array_map('\strtolower', $value);
+                            $formFactors = \array_map('\strtolower', $stringValues);
                         }
                     } elseif (\is_string($value) && \preg_match_all('~"([a-z]+)"~i', \strtolower($value), $matches)) {
                         $formFactors = $matches[1];
