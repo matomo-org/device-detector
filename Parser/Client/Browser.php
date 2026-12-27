@@ -615,6 +615,7 @@ class Browser extends AbstractClientParser
         'S9' => 'Secure Browser',
         'SV' => 'SFive',
         'SH' => 'Shiira',
+        'GS' => 'ShruonBrowser',
         'K1' => 'Sidekick',
         'S1' => 'SimpleBrowser',
         '3S' => 'SilverMob US',
@@ -826,7 +827,7 @@ class Browser extends AbstractClientParser
             'PQ', 'LM', 'T5', '2N', 'SJ', 'X6', 'SM', 'AY', 'BQ',
             'BC', 'NQ', 'VQ', '9C', 'KA', 'YS', 'D4', 'PZ', '0I',
             '3F', 'Z1', 'XC', 'ZC', 'V7', 'H0', 'IL', 'PG', 'I0',
-            'T6', '37', 'FI', '4N',
+            'T6', '37', 'FI', '4N', 'GS',
         ],
         'Firefox'            => [
             'FF', 'BI', 'BF', 'BH', 'BN', 'C0', 'CU', 'EI', 'F1',
@@ -1061,7 +1062,7 @@ class Browser extends AbstractClientParser
 
             // If client hints report the following browsers, we use the version from useragent
             if (!empty($browserFromUserAgent['version'])
-                && \in_array($short, ['A0', 'AL', 'HP', 'JR', 'MU', 'OM', 'OP', 'VR'])
+                && \in_array($short, ['A0', 'AL', 'GS', 'HP', 'JR', 'MU', 'OM', 'OP', 'VR'])
             ) {
                 $version = $browserFromUserAgent['version'];
             }
